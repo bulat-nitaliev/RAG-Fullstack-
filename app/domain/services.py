@@ -6,6 +6,48 @@ from app.infrastructure.database import get_db
 from app.tasks.ingestion import process_document_task
 from fastapi import UploadFile
 from app.domain.models import DocumentStatus
+# app/domain/services.py
+from typing import List
+from app.infrastructure.embedding_service import EmbeddingService
+from app.infrastructure.gigachat_client import GigaChatClient
+from app.infrastructure.vector_store import VectorStore
+
+class RAGService:
+    def __init__(
+        self,
+        embedding_service: EmbeddingService,
+        vector_store: VectorStore,
+        llm_client: GigaChatClient
+    ):
+        self.embedding_service = embedding_service
+        self.vector_store = vector_store
+        self.llm_client = llm_client
+
+    async def answer_question(self, question: str, top_k: int = 4) -> dict:
+        # 1. Получаем эмбеддинг вопроса
+        query_emb = self.embedding_service.embed_query(question)
+
+        # 2. Ищем релевантные чанки
+        results = await self.vector_store.similarity_search(query_emb, k=top_k)
+        context = "\n\n".join([row.content for row in results])
+
+        # 3. Формируем промпт
+        system_prompt = (
+            "Ты — помощник по документам. Отвечай ТОЛЬКО на основе предоставленного КОНТЕКСТА.\n"
+            "Если в контексте нет информации для ответа, скажи: «Я не знаю».\n\n"
+            f"КОНТЕКСТ:\n{context}"
+        )
+
+        # 4. Генерируем ответ
+        answer = await self.llm_client.generate_answer(system_prompt, question)
+
+        return {
+            "question": question,
+            "answer": answer,
+            "context_used": bool(context.strip()),
+            "sources_count": len(results)
+        }
+    
 
 class DocumentService:
     def __init__(self, db, minio: MinIOClient):
