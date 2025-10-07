@@ -4,7 +4,7 @@ from app.infrastructure.database import get_db
 from app.infrastructure.minio_client import MinIOClient
 from app.domain.services import DocumentService
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.config import settings
 from app.infrastructure.embedding_service import EmbeddingService
 from app.infrastructure.gigachat_client import GigaChatClient
 from app.domain.services import RAGService
@@ -27,7 +27,8 @@ def get_embedding_service() -> EmbeddingService:
 
 
 def get_gigachat_client() -> GigaChatClient:
-    return GigaChatClient()
+    api_key = settings.API_KEY_GIGACHAT
+    return GigaChatClient(api_key=api_key)
 
 
 def get_rag_service(

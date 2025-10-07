@@ -1,7 +1,7 @@
 # app/api/v1/routes.py
 from fastapi import APIRouter, UploadFile, File, Depends,HTTPException
-from app.domain.services import DocumentService
-from app.api.v1.deps import get_document_service, get_db
+from app.domain.services import DocumentService,RAGService
+from app.api.v1.deps import get_document_service, get_db, get_rag_service
 from pydantic import BaseModel
 from app.infrastructure.embedding_service import EmbeddingService
 from app.infrastructure.vector_store import VectorStore
@@ -26,27 +26,42 @@ async def upload_file(
 class QueryRequest(BaseModel):
     question: str
 
+# @router.post("/query")
+# async def query_rag(
+#     request: QueryRequest,
+#     db = Depends(get_db)
+# ):
+#     # 1. Получаем эмбеддинг вопроса
+#     embedder = EmbeddingService()
+#     print(request.question)
+#     query_emb = embedder.embed_query(request.question)
+    
+#     # 2. Ищем релевантные чанки
+#     vector_store = VectorStore(db)
+#     results = await vector_store.similarity_search(query_emb, k=4)
+
+#     # 3. Формируем контекст
+#     context = "\n\n".join([row.content for row in results])
+#     print(context)
+
+#     # 4. Пока просто возвращаем контекст (без LLM)
+#     return {
+#         "question": request.question,
+#         "context": context,
+#         "sources": [row.document_id for row in results]
+#     }
+
+
 @router.post("/query")
 async def query_rag(
     request: QueryRequest,
-    db = Depends(get_db)
+    rag:RAGService = Depends(get_rag_service)
 ):
-    # 1. Получаем эмбеддинг вопроса
-    embedder = EmbeddingService()
-    print(request.question)
-    query_emb = embedder.embed_query(request.question)
+    answer = await rag.answer_question(question=request.question, top_k=5)
+    print(answer)
+
     
-    # 2. Ищем релевантные чанки
-    vector_store = VectorStore(db)
-    results = await vector_store.similarity_search(query_emb, k=4)
-
-    # 3. Формируем контекст
-    context = "\n\n".join([row.content for row in results])
-    print(context)
-
-    # 4. Пока просто возвращаем контекст (без LLM)
     return {
         "question": request.question,
-        "context": context,
-        "sources": [row.document_id for row in results]
+        "answer": answer
     }

@@ -30,6 +30,7 @@ class RAGService:
         # 2. Ищем релевантные чанки
         results = await self.vector_store.similarity_search(query_emb, k=top_k)
         context = "\n\n".join([row.content for row in results])
+        print(context)
 
         # 3. Формируем промпт
         system_prompt = (

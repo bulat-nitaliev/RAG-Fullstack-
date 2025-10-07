@@ -6,10 +6,8 @@ from app.domain.models import Document, DocumentStatus
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from io import BytesIO
 import fitz 
-import numpy as np
 from app.worker import celery_app as celery
 import re
-from app.core.config import settings
 
 
 
@@ -58,10 +56,6 @@ def process_document_task(self, document_id: int):
         )
         chunks = splitter.split_text(text)
 
-        # 4. Получить эмбеддинги (пример с sentence-transformers)
-        # from sentence_transformers import SentenceTransformer
-        # model = SentenceTransformer('all-MiniLM-L6-v2')  # или кэшируй глобально
-        # embeddings = model.encode(chunks).tolist()
         
         embedder = EmbeddingService()
     
