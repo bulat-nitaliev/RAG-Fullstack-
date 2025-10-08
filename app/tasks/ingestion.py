@@ -19,14 +19,6 @@ def extract_text_from_pdf(pdf_bytes: bytes):
       return text
     
 
-def clean_text(text: str) -> str:
-    text = re.sub(r'\u00A0', ' ', text)
-    text = re.sub(r'[^\S\r\n]+', ' ', text)
-    text = re.sub(r'\n{3,}', '\n\n', text)
-    text = '\n'.join(line.strip() for line in text.split('\n'))
-    return text.strip()
-
-
 
 
 @celery.task(bind=True, max_retries=1)
@@ -46,22 +38,22 @@ def process_document_task(self, document_id: int):
 
         # 2. Извлечь текст (лучше unstructured)
         elements = extract_text_from_pdf(BytesIO(file_data))
-        text = clean_text(elements)
-
-        # 3. Разбить на чанки
-        splitter = RecursiveCharacterTextSplitter(
-            chunk_size=512,
-            chunk_overlap=50,
-            separators=["\n\n", "\n", ". ", "!", "?", " ", ""]
-        )
-        chunks = splitter.split_text(text)
+        # text = clean_text(elements)
 
         
         embedder = EmbeddingService()
+
+        splitter = RecursiveCharacterTextSplitter.from_huggingface_tokenizer(
+                tokenizer=embedder._model.tokenizer,  # ← если у тебя есть доступ к tokenizer
+                chunk_size=150,        # токенов!
+                chunk_overlap=30,
+                separators=["\n\n", "\n", ". ", "! ", "? ", " ", ""]
+            )
+
+        chunks = splitter.split_text(elements)
+     
     
         embeddings = embedder.embed_documents(chunks)
-        print(len(chunks))
-        print(len(embeddings))
 
         from app.domain.models import Chunk
         db.bulk_save_objects([
